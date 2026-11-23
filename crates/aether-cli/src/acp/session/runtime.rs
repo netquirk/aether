@@ -94,6 +94,7 @@ impl RuntimeFactory for ProductionRuntimeFactory {
             .elicitation(sink)
             .agent_deps(self.agent_deps.clone())
             .resume_usage(usage_seed)
+            .wait_for_mcp()
             .build(initial_messages)
             .await?;
         Ok(AgentRuntime::new(runtime))
