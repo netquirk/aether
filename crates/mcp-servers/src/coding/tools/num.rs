@@ -56,9 +56,9 @@ mod tests {
     #[test]
     fn accepts_numbers_strings_and_absence() {
         let numeric: Args = serde_json::from_str(r#"{"offset":3,"timeout":600000,"count":5}"#).unwrap();
-        assert_eq!((numeric.offset, numeric.timeout, numeric.count), (Some(3), Some(600000), Some(5)));
+        assert_eq!((numeric.offset, numeric.timeout, numeric.count), (Some(3), Some(600_000), Some(5)));
         let strings: Args = serde_json::from_str(r#"{"offset":"3","timeout":"600000","count":"5"}"#).unwrap();
-        assert_eq!((strings.offset, strings.timeout, strings.count), (Some(3), Some(600000), Some(5)));
+        assert_eq!((strings.offset, strings.timeout, strings.count), (Some(3), Some(600_000), Some(5)));
         let absent: Args = serde_json::from_str("{}").unwrap();
         assert_eq!((absent.offset, absent.timeout, absent.count), (None, None, None));
         assert!(serde_json::from_str::<Args>(r#"{"offset":"nope"}"#).is_err());
