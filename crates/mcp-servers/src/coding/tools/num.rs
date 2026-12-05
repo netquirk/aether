@@ -1,6 +1,6 @@
 //! Numeric coding-tool arguments.
 //!
-//! Providers do not agree on how a number is encoded in a tool call: MiniMax
+//! Providers do not agree on how a number is encoded in a tool call: `MiniMax`
 //! sends `"limit": "230"` where the schema says integer. Rejecting that costs
 //! a turn, and for `read_file` it leaves the file unread, so the following
 //! edit is refused by the read-before-edit gate. Accept either a JSON number
