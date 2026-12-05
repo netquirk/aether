@@ -22,6 +22,7 @@ pub struct WebFetchInput {
     pub prompt: Option<String>,
 
     /// Optional timeout in milliseconds (default: 30000, max: 60000)
+    #[serde(default, deserialize_with = "crate::coding::tools::num::optional_u64")]
     pub timeout: Option<u64>,
 }
 

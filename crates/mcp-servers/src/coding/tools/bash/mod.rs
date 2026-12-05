@@ -13,6 +13,7 @@ pub struct BashInput {
     /// The command to execute
     pub command: String,
     /// Optional timeout in milliseconds (max 600000)
+    #[serde(default, deserialize_with = "crate::coding::tools::num::optional_u64")]
     pub timeout: Option<u64>,
     /// Clear, concise description of what this command does in 5-10 words
     pub description: Option<String>,
@@ -282,5 +283,20 @@ mod tests {
             elapsed < Duration::from_secs(2),
             "command should die near the 150ms call timeout, elapsed = {elapsed:?}"
         );
+    }
+}
+
+#[cfg(test)]
+mod numeric_args {
+    use super::BashInput;
+
+    #[test]
+    fn numeric_timeout_string_is_accepted() {
+        let input: BashInput = serde_json::from_value(serde_json::json!({
+            "command": "true",
+            "timeout": "600000"
+        }))
+        .unwrap();
+        assert_eq!(input.timeout, Some(600_000));
     }
 }

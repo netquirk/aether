@@ -14,8 +14,8 @@ const TOOL_RESULT_TRUNCATOR: ToolResultTruncator = ToolResultTruncator { head: 2
 
 #[derive(Debug, Error)]
 pub(crate) enum ToolRejection {
-    #[error("Tool not found: {0}")]
-    NotFound(String),
+    #[error("Tool not found: {name}. {hint}")]
+    NotFound { name: String, hint: String },
     #[error("Invalid tool arguments: {0}")]
     InvalidArguments(#[source] serde_json::Error),
 }
@@ -72,7 +72,10 @@ pub(crate) fn call_tool(
     options: ToolCallOptions,
 ) -> Result<ToolCall, ToolRejection> {
     let arguments = serde_json::from_str(&request.arguments).map_err(ToolRejection::InvalidArguments)?;
-    mcp.call_tool(&request.name, arguments, options).ok_or_else(|| ToolRejection::NotFound(request.name.clone()))
+    mcp.call_tool(&request.name, arguments, options).ok_or_else(|| ToolRejection::NotFound {
+        name: request.name.clone(),
+        hint: not_found_hint(&request.name, mcp.tool_definitions().into_iter().map(|tool| tool.name)),
+    })
 }
 
 pub(crate) fn encode_structured(value: &serde_json::Value) -> String {
@@ -280,5 +283,57 @@ mod tests {
             let saved = utils::tool_result_truncator::saved_path(excerpt).expect("excerpt names its saved file");
             assert_eq!(std::fs::read_to_string(saved).unwrap(), text);
         }
+    }
+}
+
+/// Turns a wrong tool name into a correction the model can act on: a
+/// suffix such as `_placeholder` is stripped before matching, and when no
+/// tool matches, the real names are listed.
+fn not_found_hint(name: &str, available: impl IntoIterator<Item = String>) -> String {
+    const SUFFIXES: [&str; 5] = ["_placeholder_dummy", "_placeholder", "_unused", "_check", "_tmp"];
+    let mut base = name.trim_end_matches('_');
+    for suffix in SUFFIXES {
+        if let Some(stripped) = base.strip_suffix(suffix) {
+            base = stripped.trim_end_matches('_');
+            break;
+        }
+    }
+    let available: Vec<String> = available.into_iter().collect();
+    let matched = available.iter().find(|tool| {
+        let short = tool.rsplit("__").next().unwrap_or(tool.as_str());
+        short == base || short == name || tool.as_str() == base
+    });
+    if let Some(tool) = matched {
+        return format!("Did you mean '{tool}'?");
+    }
+    let listed: Vec<&str> = available.iter().take(24).map(String::as_str).collect();
+    if listed.is_empty() {
+        "No tools are available.".to_string()
+    } else {
+        format!("Available tools: {}", listed.join(", "))
+    }
+}
+
+#[cfg(test)]
+mod hint_tests {
+    use super::not_found_hint;
+
+    #[test]
+    fn a_placeholder_suffix_suggests_the_real_tool() {
+        assert_eq!(
+            not_found_hint("read_file_placeholder", ["coding__read_file".to_string()]),
+            "Did you mean 'coding__read_file'?"
+        );
+        assert_eq!(
+            not_found_hint("write_file_unused", ["coding__write_file".to_string()]),
+            "Did you mean 'coding__write_file'?"
+        );
+    }
+
+    #[test]
+    fn an_unknown_name_lists_the_real_tools() {
+        let hint = not_found_hint("coding", ["coding__read_file".to_string(), "coding__bash".to_string()]);
+        assert!(hint.starts_with("Available tools: "), "{hint}");
+        assert!(hint.contains("coding__bash"), "{hint}");
     }
 }

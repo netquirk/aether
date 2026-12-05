@@ -52,6 +52,36 @@ async fn files_the_agent_wrote_or_edited_can_be_changed_again_without_rereading(
     Ok(())
 }
 
+#[tokio::test]
+async fn a_blocked_edit_returns_the_content_and_unlocks_the_retry() -> TestResult {
+    let workspace = CodingWorkspace::new().await;
+    let path = workspace.write("retry.txt", "original content");
+
+    let error = call_tool_error(&workspace.client, "edit_file", edit(&path, "original", "edited")).await;
+    assert!(error.contains("before editing it"), "{error}");
+    assert!(error.contains("original content"), "the blocked edit must show the content: {error}");
+
+    // The blocked call marked the file read and showed its content, so the
+    // model's next identical edit is no longer a blind edit.
+    workspace.client.call("edit_file", edit(&path, "original", "edited")).await?;
+    assert_eq!(workspace.read("retry.txt")?, "edited");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_blocked_overwrite_returns_the_content_and_unlocks_the_retry() -> TestResult {
+    let workspace = CodingWorkspace::new().await;
+    let path = workspace.write("overwrite.txt", "original content");
+
+    let error = call_tool_error(&workspace.client, "write_file", write(&path, "written")).await;
+    assert!(error.contains("before overwriting"), "{error}");
+    assert!(error.contains("original content"), "the blocked overwrite must show the content: {error}");
+
+    workspace.client.call("write_file", write(&path, "written")).await?;
+    assert_eq!(workspace.read("overwrite.txt")?, "written");
+    Ok(())
+}
+
 fn read(path: &Path) -> Value {
     json!({ "filePath": path })
 }

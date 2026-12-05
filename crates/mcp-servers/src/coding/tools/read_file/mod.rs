@@ -13,8 +13,10 @@ pub struct ReadFileArgs {
     #[serde(alias = "file_path")]
     pub file_path: String,
     /// Starting line number to read from (1-indexed). If not specified, starts from line 1.
+    #[serde(default, deserialize_with = "crate::coding::tools::num::optional_usize")]
     pub offset: Option<usize>,
     /// Maximum number of lines to read.
+    #[serde(default, deserialize_with = "crate::coding::tools::num::optional_usize")]
     pub limit: Option<usize>,
 }
 
@@ -216,5 +218,22 @@ mod tests {
         assert_eq!(args.file_path, "/tmp/test.txt");
         assert_eq!(args.offset, Some(1));
         assert_eq!(args.limit, Some(10));
+    }
+}
+
+#[cfg(test)]
+mod numeric_args {
+    use super::ReadFileArgs;
+
+    #[test]
+    fn numeric_strings_are_accepted() {
+        let args: ReadFileArgs = serde_json::from_value(serde_json::json!({
+            "filePath": "x",
+            "offset": "1",
+            "limit": "230"
+        }))
+        .unwrap();
+        assert_eq!(args.offset, Some(1));
+        assert_eq!(args.limit, Some(230));
     }
 }

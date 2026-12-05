@@ -54,6 +54,19 @@ pub enum CodingError {
     )]
     NotReadBeforeEdit(String),
 
+    /// A blocked edit returns the content instead of a dead end, so the
+    /// model's next call can use the file it has just been shown.
+    #[error(
+        "Safety check failed: You must use read_file on '{path}' before editing it. This ensures you understand the current file contents before making changes.\n\nThe current file content follows so you can make the edit correctly:\n{content}"
+    )]
+    NotReadBeforeEditContent { path: String, content: String },
+
+    /// A blocked overwrite returns the content instead of a dead end.
+    #[error(
+        "Safety check failed: File '{path}' already exists. You must use read_file on it before overwriting. This prevents accidental data loss.\n\nThe current file content follows so you can decide whether to overwrite it:\n{content}"
+    )]
+    NotReadBeforeOverwriteContent { path: String, content: String },
+
     /// Failed to check whether the target file exists
     #[error("Failed to check existence of {path}: {source}")]
     ExistsCheckFailed { path: String, source: io::Error },

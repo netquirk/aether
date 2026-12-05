@@ -257,7 +257,13 @@ impl CodingMcp {
         args.file_path = self.resolve_file_arg(&args.file_path)?;
         notify_preview(&context, file_preview("Write file", ToolLocation::new(&args.file_path, None))).await;
 
-        self.ensure_read_before_overwrite(&args.file_path).await?;
+        if self.ensure_read_before_overwrite(&args.file_path).await.is_err() {
+            let read =
+                read_file_contents(ReadFileArgs { file_path: args.file_path.clone(), offset: None, limit: None })
+                    .await?;
+            self.mark_read(&args.file_path);
+            return Err(CodingError::NotReadBeforeOverwriteContent { path: args.file_path, content: read.content });
+        }
 
         let response = write_file_contents(args).await?;
 
@@ -280,7 +286,13 @@ impl CodingMcp {
         args.file_path = self.resolve_file_arg(&args.file_path)?;
         notify_preview(&context, file_preview("Edit file", ToolLocation::new(&args.file_path, None))).await;
 
-        self.ensure_read_before_edit(&args.file_path)?;
+        if self.ensure_read_before_edit(&args.file_path).is_err() {
+            let read =
+                read_file_contents(ReadFileArgs { file_path: args.file_path.clone(), offset: None, limit: None })
+                    .await?;
+            self.mark_read(&args.file_path);
+            return Err(CodingError::NotReadBeforeEditContent { path: args.file_path, content: read.content });
+        }
 
         let file_path = args.file_path.clone();
         let result = edit_file_contents(args).await;

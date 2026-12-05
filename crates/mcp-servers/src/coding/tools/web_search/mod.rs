@@ -27,6 +27,7 @@ pub struct WebSearchInput {
     pub query: String,
 
     /// Maximum number of results (default: 10, max: 20)
+    #[serde(default, deserialize_with = "crate::coding::tools::num::optional_u32")]
     pub count: Option<u32>,
 
     /// Only include results from these domains
