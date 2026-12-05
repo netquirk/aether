@@ -5,15 +5,29 @@ use std::path::Path;
 #[tokio::test]
 async fn existing_files_must_be_read_before_they_are_edited_or_overwritten() -> TestResult {
     let workspace = CodingWorkspace::new().await;
-    let path = workspace.write("test.txt", "original content");
+    // Independent paths: a blocked call now shows the content and marks the
+    // file read, so a later call on the same path is no longer blind.
+    let edit_path = workspace.write("test.txt", "original content");
+    let write_path = workspace.write("other.txt", "original content");
 
-    let edit_error = call_tool_error(&workspace.client, "edit_file", edit(&path, "original", "edited")).await;
-    let write_error = call_tool_error(&workspace.client, "write_file", write(&path, "written")).await;
+    let edit_error = call_tool_error(&workspace.client, "edit_file", edit(&edit_path, "original", "edited")).await;
+    let write_error = call_tool_error(&workspace.client, "write_file", write(&write_path, "written")).await;
 
-    let path = path.display();
-    assert!(edit_error.contains(&format!("You must use read_file on '{path}' before editing it")), "{edit_error}");
-    assert!(write_error.contains(&format!("File '{path}' already exists. You must use read_file")), "{write_error}");
+    let edit_display = edit_path.display().to_string();
+    let write_display = write_path.display().to_string();
+    assert!(
+        edit_error.contains(&format!("You must use read_file on '{edit_display}' before editing it")),
+        "{edit_error}"
+    );
+    assert!(
+        write_error.contains(&format!("File '{write_display}' already exists. You must use read_file")),
+        "{write_error}"
+    );
+    assert!(edit_error.contains("original content"), "a blocked edit shows the content: {edit_error}");
+    assert!(write_error.contains("original content"), "a blocked overwrite shows the content: {write_error}");
+    // A blocked call must not modify the file.
     assert_eq!(workspace.read("test.txt")?, "original content");
+    assert_eq!(workspace.read("other.txt")?, "original content");
     Ok(())
 }
 
@@ -64,7 +78,7 @@ async fn a_blocked_edit_returns_the_content_and_unlocks_the_retry() -> TestResul
     // The blocked call marked the file read and showed its content, so the
     // model's next identical edit is no longer a blind edit.
     workspace.client.call("edit_file", edit(&path, "original", "edited")).await?;
-    assert_eq!(workspace.read("retry.txt")?, "edited");
+    assert_eq!(workspace.read("retry.txt")?, "edited content");
     Ok(())
 }
 
